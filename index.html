@@ -28,7 +28,7 @@ canvas{display:block;touch-action:none;box-shadow:0 0 70px rgba(255,40,90,.18)}
    殺された少女がゾンビとなり、鬼頭組に復讐する1画面アクション
    ========================================================= */
 // バージョン表記（タイトル画面右下に表示）。更新のたびに数字と日付を上げる
-const VERSION='v3.92 2026-12-19';
+const VERSION='v3.93 2026-12-19';
 const ENEMY_DMG=1.2; // 敵の攻撃力倍率（v0.95で1.5→1.2：技が必要な敵を増やした分、全体を約20%やさしく）
 // ステージごとの敵の攻撃力の倍率：序盤（1〜3面）は半分、4〜6面は7割、中盤で標準に近づき、終盤は少し強い。チュートリアルは半分
 const STAGE_DMG=[0,.5,.5,.4,.5,.65,.7,.85,.85,.85,.95,.95,.95,1,1,1,1,1.05,1.05,1.05,1.1]; // 3・4面は「バカ押し」でも届くよう少し低め（v1.76の計測で調整）
@@ -7009,18 +7009,18 @@ const RULES=[['塗る','敵を倒すと床に血。床をすべて塗るとク�
   ['血の回復','血の上に立っているとライフが回復'],
   ['連鎖囲い','3.5秒以内に続けて囲うと連鎖。周りの床も染まる'],['強敵・京極','いる間はステージが終わらない。ガードで防ぐと崩れる。半分削ると逃げ、強くなって戻る。3度目で決着'],['仕掛け','ステージの物を殴ると発動する'],['強化カード','クリアで1枚。やり直す時は2枚選んで始める'],['ボス','近づくと掴んで投げてくる（ガード不能）']];
 function drawPause(){
-  dim(.82);txt('PAUSED',W/2,104,40,'#fff','center',EN,null,true);
-  txt('遊び方',W/2,140,13,'#ffd54a','center',JP,null,false,900);
+  dim(.82);txt('PAUSED',W/2,56,22,'#ff2f5f','center',EN,null,true); /* v3.93：小さく赤に。空いた分を説明とボタンに回す */
+  txt('遊び方',W/2,84,13,'#ffd54a','center',JP,null,false,900);
   // 説明は折り返して、実際に使った行数ぶん下へ積む。項目名は幅を決めて縮める
-  const lay=(fs,gp)=>{let y=172;const rows=[];for(const [h,b] of RULES){const ls=wrapJP(b,fs,W-162);rows.push({h,ls,y});y+=ls.length*(fs+4)+(gp||10)}return{rows,y}};
-  let fs=12,L=lay(fs);const LIM=H-330; /* v3.05：ルールが増えたので、下のボタンと停止の理由に重ならない高さで縮める */if(L.y>LIM){fs=11;L=lay(fs)}if(L.y>LIM){fs=10;L=lay(fs)}if(L.y>LIM){fs=10;L=lay(fs,6)}if(L.y>LIM){fs=9;L=lay(fs,4)}
+  const lay=(fs,gp)=>{let y=110;const rows=[];for(const [h,b] of RULES){const ls=wrapJP(b,fs,W-162);rows.push({h,ls,y});y+=ls.length*(fs+4)+(gp||10)}return{rows,y}};
+  const dev=G.devRun&&DEV_OK,HYM=H-119-(dev?3:2)*52; /* v3.93：ボタン（開発者用を含む）が画面内に収まる高さから逆算 */let fs=12,L=lay(fs);const LIM=HYM-18; /* v3.05：ルールが増えたので、下のボタンと停止の理由に重ならない高さで縮める */if(L.y>LIM){fs=11;L=lay(fs)}if(L.y>LIM){fs=10;L=lay(fs)}if(L.y>LIM){fs=10;L=lay(fs,6)}if(L.y>LIM){fs=9;L=lay(fs,4)}if(L.y>LIM){fs=8;L=lay(fs,2)}
   for(const r of L.rows){txt(r.h,28,r.y,fs+1,'#ff4d6d','left',JP,null,false,900,100);r.ls.forEach((l,k)=>txt(l,136,r.y+k*(fs+4),fs,'#e6e9f0','left',JP,null,false,700,W-150))}
   // 再開の案内とボタンは、説明の下に続けて置く（押せる範囲も一緒に動かす）
-  const hy=Math.max(L.y+18,430);
+  const hy=Math.min(Math.max(L.y+18,370),HYM);
   txt(touchMode?'タップで再開':'P / Enter で再開',W/2,hy,14,'#c9cfdc','center',JP,null,false,700);
-  SCR.presume.y=hy+40;SCR.pcodex.y=SCR.pstat.y=hy+92;SCR.ptitle.y=hy+144;SCR.ppdev.y=hy+196;
+  SCR.presume.y=hy+38;SCR.pcodex.y=SCR.pstat.y=hy+90;SCR.ptitle.y=hy+142;SCR.ppdev.y=hy+194;
   button(SCR.presume,'ゲームに戻る','rgba(20,80,110,.95)');button(SCR.pcodex,'キャラクター','rgba(40,40,60,.95)');button(SCR.pstat,'ステータス','rgba(40,40,60,.95)');button(SCR.ptitle,'タイトルへ戻る','rgba(60,20,30,.9)');
-  if(G.devRun&&DEV_OK)button(SCR.ppdev,'開発者画面に戻る','rgba(110,80,10,.95)'); // 開発者画面から始めたステージだけ
+  if(dev)button(SCR.ppdev,'開発者画面に戻る','rgba(110,80,10,.95)'); // 開発者画面から始めたステージだけ
   const why={btn:'ポーズボタン',key:'キー操作',blur:'画面のフォーカスが外れた',hidden:'アプリ切替・画面オフ',rotate:'画面の回転',pad:'コントローラー',back:'戻る操作（画面端のスワイプ）',lock:'ESCでマウスの固定を解除'}[G.pauseWhy];
   if(why)txt('停止の理由：'+why,W/2,H-40,11,'#8b93a8','center',JP,null,false,700);
   if(!touchMode&&mouseLock)txt('再開すると、マウスは再びゲーム画面に固定されます（ESCで解除）',W/2,H-22,10,'#6a7288','center',JP,null,false,700);
