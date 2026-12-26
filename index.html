@@ -28,7 +28,7 @@ canvas{display:block;touch-action:none;box-shadow:0 0 70px rgba(255,40,90,.18)}
    殺された少女がゾンビとなり、鬼頭組に復讐する1画面アクション
    ========================================================= */
 // バージョン表記（タイトル画面右下に表示）。更新のたびに数字と日付を上げる
-const VERSION='v4.08 2026-12-20';
+const VERSION='v4.09 2026-12-26';
 const ENEMY_DMG=1.2; // 敵の攻撃力倍率（v0.95で1.5→1.2：技が必要な敵を増やした分、全体を約20%やさしく）
 // ステージごとの敵の攻撃力の倍率：序盤（1〜3面）は半分、4〜6面は7割、中盤で標準に近づき、終盤は少し強い。チュートリアルは半分
 const STAGE_DMG=[0,.5,.5,.4,.5,.65,.7,.85,.85,.85,.95,.95,.95,1,1,1,1,1.05,1.05,1.05,1.1]; // 3・4面は「バカ押し」でも届くよう少し低め（v1.76の計測で調整）
@@ -4715,9 +4715,10 @@ function diveEnd(rise){const a0=P.dive?P.dive.a:P.face;P.dive=null;P.diveCD=DIVE
     hitEnemy(e,dm,a,e.armor?90:200,{fin:true,melee:true});
     if(e.dead){kills++;cuts.push({x:e.x,y:e.y-figH(e)*.45,a:a-Math.PI/2+rand(-.5,.5)})}
     else{e.stun=Math.max(e.stun,1.1);if(e.state!=='enter')e.state='chase'}}
-  DFX.push({x:P.x,y:P.y,t:0,a0,R,n:hit?6:3,cuts});
+  DFX.push({x:P.x,y:P.y,t:0,a0,R,n:hit?4:3,cuts});
   rushSfxOut(hit,kills);
-  if(hit){G.hitstop=Math.max(G.hitstop,kills?.07:.04);addShake(kills?10:6);G.flash=Math.max(G.flash,kills?.3:.16);G.flashCol='170,0,25'}
+  G.flash=Math.max(G.flash,hit?(kills?.2:.14):.1);G.flashCol=hit?'255,235,240':'255,120,140'; /* v4.09：浮上の瞬間は白い閃光（赤い床に赤い閃光では見えなかった） */
+  if(hit){G.hitstop=Math.max(G.hitstop,kills?.07:.04);addShake(kills?10:6)}
   if(kills){vib([25,15,50]);if(!lv('c_blood')&&G.phase==='fight'&&!G.tdemo)healP(DIVE_HEAL*kills*(1+.5*lv('guardh')))}} // 守りの糧：+50%
 /* v4.04 血走りの音：発動（ジュバッと血を裂いて沈む）／潜っている間（ごぼごぼ）／浮上の斬撃（ザバァッ＋ザシュッ、倒すと高い音が重なる） */
 function rushSfxIn(){if(!can('rushIn',60))return;noise(.18,.3,'bandpass',2600,450,0,0,1.2);tone(540,90,.16,'sawtooth',.06);tone(150,42,.32,'sine',.32,now(.04));noise(.32,.22,'lowpass',700,110,now(.04));tone(260,105,.08,'sine',.1,now(.11))}
@@ -4727,24 +4728,48 @@ function rushSfxOut(hit,kills){noise(.36,.3,'lowpass',1500,200);tone(72,36,.42,'
   if(hit){noise(.1,.3,'bandpass',850,200,now(.07),0,2);tone(125,48,.16,'square',.07,now(.07))}
   if(kills){for(let i=0;i<Math.min(kills,4);i++)tone(1500-i*160,720,.08,'triangle',.06,now(.1+i*.05));tone(56,30,.5,'sine',.3,now(.08))}}
 let DFX=[];
-function drawDiveFx(){for(const o of DFX){const t=o.t;if(t>.45)continue;
+/* v4.09（ユーザー：血走りの攻撃が背景と同化して分からない。派手に）：赤い床でも見えるよう、
+   ①足元を一瞬暗く沈める下地 ②白く光る中心の炸裂（加算） ③白い衝撃波 ④外へ走る白い集中線
+   ⑤芯が白く光る血柱 ⑥白い芯＋赤い発光の三日月斬撃（大きく・長く） ⑦倒した敵を裂く白い十字の一閃 */
+function drawDiveFx(){for(const o of DFX){const t=o.t;if(t>.6)continue;const R=o.R;
   g.save();g.translate(o.x,o.y);
-  // 足元から噴き上がる血の柱
-  const k=clamp(t/.12,0,1),f=1-clamp((t-.12)/.33,0,1),h=110*k,wd=24*(1-.5*k);
-  if(f>0){g.globalAlpha=f;const gr=g.createLinearGradient(0,10,0,10-h);gr.addColorStop(0,'rgba(110,0,16,.95)');gr.addColorStop(.55,'rgba(205,12,44,.8)');gr.addColorStop(1,'rgba(255,90,110,0)');
-    g.fillStyle=gr;g.beginPath();g.moveTo(-wd,10);g.quadraticCurveTo(-wd*.35,10-h*.5,0,10-h);g.quadraticCurveTo(wd*.35,10-h*.5,wd,10);g.closePath();g.strokeStyle='rgba(40,0,8,.9)';g.lineWidth=3;g.stroke();g.fill()} // 縁を暗くして赤い床の上でも見えるように
-  // 周りを裂く三日月の斬撃（外へ広がりながら回る）
-  const st=clamp(t/.2,0,1),sf=1-clamp((t-.08)/.22,0,1);
-  if(sf>0){g.scale(1,.8);g.lineCap='round';g.globalAlpha=sf;
-    for(let i=0;i<o.n;i++){const a=o.a0+i*TAU/o.n+st*.9,r=o.R*(.5+.5*st);
-      g.strokeStyle='#4a000c';g.lineWidth=10;g.beginPath();g.arc(0,0,r,a,a+.8);g.stroke();
-      g.strokeStyle='#ff2a4a';g.lineWidth=5.5;g.beginPath();g.arc(0,0,r,a+.05,a+.76);g.stroke();
-      g.strokeStyle='#fff0f2';g.lineWidth=1.8;g.beginPath();g.arc(0,0,r,a+.14,a+.64);g.stroke()}}
+  // ① 暗い下地：赤い床の上でも、この上の光と赤がくっきり浮く
+  const da=t<.04?t/.04:1-clamp((t-.12)/.4,0,1);
+  if(da>0){g.save();g.scale(1,.8);const gd=g.createRadialGradient(0,0,0,0,0,R*1.25);gd.addColorStop(0,'rgba(0,0,0,'+(.85*da)+')');gd.addColorStop(.75,'rgba(0,0,0,'+(.7*da)+')');gd.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gd;g.beginPath();g.arc(0,0,R*1.25,0,TAU);g.fill();g.restore()}
+  g.globalCompositeOperation='lighter';
+  // ② 中心の炸裂
+  if(t<.13){const k=t/.13,rr=26+R*.55*k,ba=1-k;const gb=g.createRadialGradient(0,0,0,0,0,rr);gb.addColorStop(0,'rgba(255,255,255,'+ba+')');gb.addColorStop(.35,'rgba(255,60,90,'+(.85*ba)+')');gb.addColorStop(1,'rgba(255,0,40,0)');g.fillStyle=gb;g.beginPath();g.arc(0,0,rr,0,TAU);g.fill()}
+  // ④ 集中線（外へ走る白い線）
+  if(t<.26){const k=t/.26,q=1-k;g.lineCap='round';for(let i=0;i<12;i++){const a=o.a0+i*TAU/12+(i%2?.11:0),r0=R*(.25+.55*k),r1=r0+R*(.45+.25*(i%3))*(1-.4*k);const c=Math.cos(a),sn=Math.sin(a)*.8;
+    g.strokeStyle='rgba(255,40,70,'+(.7*q)+')';g.lineWidth=7*q+1;g.beginPath();g.moveTo(c*r0,sn*r0);g.lineTo(c*r1,sn*r1);g.stroke();
+    g.strokeStyle='rgba(255,255,255,'+q+')';g.lineWidth=4.5*q+1;g.beginPath();g.moveTo(c*r0,sn*r0);g.lineTo(c*r1,sn*r1);g.stroke()}}
+  // ③ 白い衝撃波
+  if(t<.32){const k=t/.32,rr=14+(R+40)*(1-(1-k)*(1-k)),q=1-k;g.save();g.scale(1,.8);
+    g.strokeStyle='rgba(255,30,60,'+(.8*q)+')';g.lineWidth=16*q+2;g.beginPath();g.arc(0,0,rr,0,TAU);g.stroke();
+    g.strokeStyle='rgba(255,255,255,'+q+')';g.lineWidth=8*q+1.5;g.beginPath();g.arc(0,0,rr,0,TAU);g.stroke();g.restore()}
+  g.globalCompositeOperation='source-over';
+  // ⑤ 血の柱（縁は暗く、芯は白く光る）
+  const k=clamp(t/.1,0,1),f=1-clamp((t-.12)/.36,0,1),h=150*k,wd=30*(1-.45*k);
+  if(f>0){g.globalAlpha=f;const gr=g.createLinearGradient(0,10,0,10-h);gr.addColorStop(0,'rgba(110,0,16,.95)');gr.addColorStop(.55,'rgba(225,14,50,.9)');gr.addColorStop(1,'rgba(255,90,110,0)');
+    const col=()=>{g.beginPath();g.moveTo(-wd,10);g.quadraticCurveTo(-wd*.35,10-h*.5,0,10-h);g.quadraticCurveTo(wd*.35,10-h*.5,wd,10);g.closePath()};
+    g.fillStyle=gr;col();g.strokeStyle='rgba(20,0,4,.95)';g.lineWidth=4;g.stroke();g.fill();
+    g.globalCompositeOperation='lighter';const gw=g.createLinearGradient(0,10,0,10-h*.9);gw.addColorStop(0,'rgba(255,220,225,.9)');gw.addColorStop(1,'rgba(255,120,140,0)');g.fillStyle=gw;g.beginPath();g.moveTo(-wd*.28,10);g.quadraticCurveTo(-wd*.1,10-h*.45,0,10-h*.9);g.quadraticCurveTo(wd*.1,10-h*.45,wd*.28,10);g.closePath();g.fill();g.globalCompositeOperation='source-over'}
+  // ⑥ 三日月の斬撃（暗い縁 → 赤い発光 → 白い芯）
+  const st=clamp(t/.24,0,1),sf=1-clamp((t-.12)/.3,0,1);
+  if(sf>0){g.scale(1,.8);g.lineCap='round';g.globalAlpha=sf;const sw=1+.35*(1-st);
+    for(let i=0;i<o.n;i++){const a=o.a0+i*TAU/o.n+st*1.1,r=R*(.45+.65*st),L=1.05;
+      g.globalCompositeOperation='source-over';g.strokeStyle='#2a0006';g.lineWidth=15*sw;g.beginPath();g.arc(0,0,r,a,a+L);g.stroke();
+      g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,30,70,.75)';g.lineWidth=13*sw;g.beginPath();g.arc(0,0,r,a+.03,a+L-.03);g.stroke();
+      g.strokeStyle='#ff5070';g.lineWidth=7*sw;g.beginPath();g.arc(0,0,r,a+.06,a+L-.06);g.stroke();
+      g.strokeStyle='#ffffff';g.lineWidth=5*sw;g.beginPath();g.arc(0,0,r,a+.12,a+L-.16);g.stroke()}
+    g.globalCompositeOperation='source-over'}
   g.restore();
-  // 倒した敵を裂く一閃（白く光る線が走り、赤く残って消える）
-  if(o.cuts&&t<.3){const p=clamp(t/.06,0,1),q=1-clamp((t-.08)/.22,0,1);for(const c of o.cuts){const L=46,dx=Math.cos(c.a)*L/2,dy=Math.sin(c.a)*L/2;g.save();g.lineCap='round';g.globalAlpha=q;
-    g.strokeStyle='#5a0010';g.lineWidth=7;g.beginPath();g.moveTo(c.x-dx,c.y-dy);g.lineTo(c.x-dx+2*dx*p,c.y-dy+2*dy*p);g.stroke();
-    g.strokeStyle=t<.1?'#ffffff':'#ff3050';g.lineWidth=3;g.beginPath();g.moveTo(c.x-dx,c.y-dy);g.lineTo(c.x-dx+2*dx*p,c.y-dy+2*dy*p);g.stroke();g.restore()}}}}
+  // ⑦ 倒した敵を裂く十字の一閃（白く光って走り、赤く残って消える）
+  if(o.cuts&&t<.36){const p=clamp(t/.06,0,1),q=1-clamp((t-.1)/.26,0,1);for(const c of o.cuts)for(let j=0;j<2;j++){const ca=c.a+j*1.25,p2=j?clamp((t-.04)/.06,0,1):p;if(p2<=0)continue;const L=74,dx=Math.cos(ca)*L/2,dy=Math.sin(ca)*L/2;g.save();g.lineCap='round';g.globalAlpha=q;
+    const ln=()=>{g.beginPath();g.moveTo(c.x-dx,c.y-dy);g.lineTo(c.x-dx+2*dx*p2,c.y-dy+2*dy*p2);g.stroke()};
+    g.strokeStyle='#1a0004';g.lineWidth=10;ln();
+    g.globalCompositeOperation='lighter';g.strokeStyle='rgba(255,40,70,.8)';g.lineWidth=9;ln();
+    g.strokeStyle=t<.14?'#ffffff':'#ff7088';g.lineWidth=3.5;ln();g.restore()}}}}
 function drawDiveGrabs(only){for(const o of DGRAB){const t=o.t,up=clamp(t/.12,0,1),dn=t>.32?clamp((t-.32)/.18,0,1):0,k=up*(1-dn);if(k<=0)continue; // only＝その敵の直後に描く（腕が足の手前に来る）。null＝倒れた敵の分（床の上に）
   const e=o.e,al=e&&!e.dead&&E.includes(e);if(only?e!==only:al)continue;const ex=al?e.x:o.x,ey=(al?e.y:o.y)+4,s_=o.s;
   const bx=ex+s_*16,by=ey+8,tx=ex+s_*4,ty=ey-30*k,mx=bx+s_*10,my=ey-8*k;
@@ -5397,7 +5422,7 @@ function update(rdt){
   if(G.slowT>0){G.slowT-=rdt;G.ts=G.slowScale}else G.ts=lerp(G.ts,1,1-Math.exp(-9*rdt));
   const dt=rdt*G.ts;G.time+=dt;updateAmbient(dt);
   G.chainT-=dt;if(G.chainT<=0){G.chain=0;G.mult=1}
-  G.chainPop=Math.max(0,G.chainPop-dt*5);for(const b of SCRB)b.t+=dt;SCRB=SCRB.filter(b=>b.t<b.life);if(DFX.length){for(const o of DFX)o.t+=dt;DFX=DFX.filter(o=>o.t<.45)}if(DGRAB.length){for(const o of DGRAB)o.t+=dt;DGRAB=DGRAB.filter(o=>o.t<.5)}if(G.edgeP)G.edgeP.t+=dt;
+  G.chainPop=Math.max(0,G.chainPop-dt*5);for(const b of SCRB)b.t+=dt;SCRB=SCRB.filter(b=>b.t<b.life);if(DFX.length){for(const o of DFX)o.t+=dt;DFX=DFX.filter(o=>o.t<.6)}if(DGRAB.length){for(const o of DGRAB)o.t+=dt;DGRAB=DGRAB.filter(o=>o.t<.5)}if(G.edgeP)G.edgeP.t+=dt;
   if(G.rainQ&&G.rainQ.length){G.rainQ=G.rainQ.filter(q=>{if(G.time<q.at)return true;if(q.burst){handBurst(q.x,q.y);return false}const t=tileRect(q.i);if(!DONE[q.i]&&!BLOCK[q.i]&&G.phase==='fight'){splat(t.x+t.w/2+rand(-10,10),t.y+t.h/2+rand(-10,10),rand(10,18),rand(0,TAU),true);capFilling=true;fillTile(q.i);capFilling=false}return false})}
   P.hpLag=P.hpLag>P.hp?Math.max(P.hp,P.hpLag-dt*40):P.hp;
   updatePlayer(dt);
